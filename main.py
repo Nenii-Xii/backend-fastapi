@@ -1,14 +1,60 @@
+from enum import Enum
 from typing import Optional
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
 
-app = FastAPI()
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
+app = FastAPI(
+    title="Backend Dashboard Pengguna",
+    description=(
+        "API sederhana untuk mengelola data pengguna, dibangun "
+        "untuk latihan Pengembangan Aplikasi Web."
+    ),
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+class PeranPengguna(str, Enum):
+    admin = "admin"
+    anggota = "anggota"
+
+
+class Alamat(BaseModel):
+    kota: str
+    kode_pos: str
 
 
 class UserIn(BaseModel):
     name: str
     username: str
     email: str
+    password: str
+    peran: PeranPengguna = PeranPengguna.anggota
+    alamat: Optional[Alamat] = None
+
+
+class UserOut(BaseModel):
+    id: int
+    name: str
+    username: str
+    email: str
+    peran: PeranPengguna = PeranPengguna.anggota
+    alamat: Optional[Alamat] = None
 
 
 users_db = [
@@ -45,13 +91,24 @@ users_db = [
 ]
 
 
-@app.get("/")
+@app.get("/", tags=["Root"])
 def baca_root():
     return {"pesan": "Backend FastAPI berjalan"}
 
 
-@app.get("/users")
-def baca_semua_pengguna(q: Optional[str] = None):
+@app.get(
+    "/users",
+    tags=["Users"],
+    response_model=list[UserOut],
+    summary="Ambil daftar pengguna",
+    description=(
+        "Mengembalikan seluruh data pengguna. Bisa disaring "
+        "dengan query parameter q untuk mencari berdasarkan "
+        "name atau username."
+    ),
+)
+@limiter.limit("3/10seconds")
+def baca_semua_pengguna(request: Request, q: Optional[str] = None):
     if q:
         kata_kunci = q.lower()
         hasil = [
@@ -64,7 +121,16 @@ def baca_semua_pengguna(q: Optional[str] = None):
     return users_db
 
 
-@app.get("/users/{user_id}")
+@app.get(
+    "/users/{user_id}",
+    tags=["Users"],
+    response_model=UserOut,
+    summary="Ambil satu pengguna",
+    description=(
+        "Mengembalikan satu pengguna berdasarkan id. "
+        "Mengembalikan 404 kalau id tidak ditemukan."
+    ),
+)
 def baca_satu_pengguna(user_id: int):
     for user in users_db:
         if user["id"] == user_id:
@@ -72,7 +138,17 @@ def baca_satu_pengguna(user_id: int):
     raise HTTPException(status_code=404, detail="Pengguna tidak ditemukan")
 
 
-@app.post("/users", status_code=201)
+@app.post(
+    "/users",
+    status_code=201,
+    tags=["Users"],
+    response_model=UserOut,
+    summary="Tambah pengguna baru",
+    description=(
+        "Menerima data pengguna baru (termasuk password) dan "
+        "mengembalikan data pengguna TANPA password."
+    ),
+)
 def tambah_pengguna(user: UserIn):
     id_baru = max(u["id"] for u in users_db) + 1
     pengguna_baru = {

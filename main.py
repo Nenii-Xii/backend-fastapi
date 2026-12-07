@@ -1,159 +1,157 @@
-from enum import Enum
-from typing import Optional
+import json
+from pathlib import Path
+from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+from pydantic import BaseModel, Field
 
 app = FastAPI(
-    title="Backend Dashboard Pengguna",
+    title="Backend Dashboard Perpustakaan",
     description=(
-        "API sederhana untuk mengelola data pengguna, dibangun "
-        "untuk latihan Pengembangan Aplikasi Web."
+        "REST API berbasis FastAPI untuk mengelola koleksi dan stok buku perpustakaan "
+        "(UTS Web Application Development - Soal A)."
     ),
     version="1.0.0",
 )
 
+# 1. Aktifkan CORS agar frontend Vue lokal (port 5173) bisa memanggil backend tanpa diblokir browser
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-limiter = Limiter(key_func=get_remote_address)
-app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# 2. Skema Pydantic untuk validasi request dan response
+class BukuIn(BaseModel):
+    judul: str = Field(..., min_length=1, description="Judul buku")
+    penulis: str = Field(..., min_length=1, description="Nama penulis buku")
+    kategori: str = Field(..., min_length=1, description="Kategori atau genre buku")
+    stok: int = Field(..., ge=0, description="Jumlah stok buku (wajib angka >= 0)")
 
 
-class PeranPengguna(str, Enum):
-    admin = "admin"
-    anggota = "anggota"
-
-
-class Alamat(BaseModel):
-    kota: str
-    kode_pos: str
-
-
-class UserIn(BaseModel):
-    name: str
-    username: str
-    email: str
-    password: str
-    peran: PeranPengguna = PeranPengguna.anggota
-    alamat: Optional[Alamat] = None
-
-
-class UserOut(BaseModel):
+class BukuOut(BaseModel):
     id: int
-    name: str
-    username: str
-    email: str
-    peran: PeranPengguna = PeranPengguna.anggota
-    alamat: Optional[Alamat] = None
+    judul: str
+    penulis: str
+    kategori: str
+    stok: int
 
 
-users_db = [
-    {
-        "id": 1,
-        "name": "Leanne Graham",
-        "username": "Bret",
-        "email": "Sincere@april.biz",
-    },
-    {
-        "id": 2,
-        "name": "Ervin Howell",
-        "username": "Antonette",
-        "email": "Shanna@melissa.tv",
-    },
-    {
-        "id": 3,
-        "name": "Clementine Bauch",
-        "username": "Samantha",
-        "email": "Nathan@yesenia.net",
-    },
-    {
-        "id": 4,
-        "name": "Patricia Lebsack",
-        "username": "Karianne",
-        "email": "Julianne.OConner@kory.org",
-    },
-    {
-        "id": 5,
-        "name": "Chelsey Dietrich",
-        "username": "Kamren",
-        "email": "Lucio_Hettinger@annie.ca",
-    },
-]
+class StokUpdate(BaseModel):
+    stok: int = Field(..., ge=0, description="Jumlah stok baru (wajib angka >= 0)")
 
 
-@app.get("/", tags=["Root"])
+# 3. Load data awal (seed) dari file books.json ke list Python in-memory saat server pertama jalan
+SEED_FILE = Path(__file__).parent / "books.json"
+
+
+def load_seed_data() -> List[dict]:
+    if SEED_FILE.exists():
+        with open(SEED_FILE, "r", encoding="utf-8") as file:
+            return json.load(file)
+    return []
+
+
+books_db: List[dict] = load_seed_data()
+
+
+# 4. Endpoint REST
+@app.get("/", tags=["Root"], summary="Cek status server")
 def baca_root():
-    return {"pesan": "Backend FastAPI berjalan"}
+    return {
+        "pesan": "Backend FastAPI Dashboard Perpustakaan berjalan",
+        "total_buku_awal": len(books_db),
+    }
 
 
 @app.get(
-    "/users",
-    tags=["Users"],
-    response_model=list[UserOut],
-    summary="Ambil daftar pengguna",
+    "/books",
+    tags=["Books"],
+    response_model=List[BukuOut],
+    summary="Ambil semua daftar buku",
     description=(
-        "Mengembalikan seluruh data pengguna. Bisa disaring "
-        "dengan query parameter q untuk mencari berdasarkan "
-        "name atau username."
+        "Mengembalikan seluruh data buku dari list in-memory. "
+        "Opsional: gunakan query parameter q untuk menyaring berdasarkan judul atau penulis."
     ),
 )
-@limiter.limit("3/10seconds")
-def baca_semua_pengguna(request: Request, q: Optional[str] = None):
+def baca_semua_buku(q: Optional[str] = None):
     if q:
         kata_kunci = q.lower()
-        hasil = [
-            u
-            for u in users_db
-            if kata_kunci in u["name"].lower()
-            or kata_kunci in u["username"].lower()
+        return [
+            b
+            for b in books_db
+            if kata_kunci in b["judul"].lower()
+            or kata_kunci in b["penulis"].lower()
         ]
-        return hasil
-    return users_db
+    return books_db
 
 
 @app.get(
-    "/users/{user_id}",
-    tags=["Users"],
-    response_model=UserOut,
-    summary="Ambil satu pengguna",
-    description=(
-        "Mengembalikan satu pengguna berdasarkan id. "
-        "Mengembalikan 404 kalau id tidak ditemukan."
-    ),
+    "/books/{book_id}",
+    tags=["Books"],
+    response_model=BukuOut,
+    summary="Ambil detail satu buku",
+    description="Mengembalikan data satu buku berdasarkan ID, atau 404 jika tidak ditemukan.",
 )
-def baca_satu_pengguna(user_id: int):
-    for user in users_db:
-        if user["id"] == user_id:
-            return user
-    raise HTTPException(status_code=404, detail="Pengguna tidak ditemukan")
+def baca_satu_buku(book_id: int):
+    for buku in books_db:
+        if buku["id"] == book_id:
+            return buku
+    raise HTTPException(status_code=404, detail="Buku tidak ditemukan")
 
 
 @app.post(
-    "/users",
+    "/books",
     status_code=201,
-    tags=["Users"],
-    response_model=UserOut,
-    summary="Tambah pengguna baru",
-    description=(
-        "Menerima data pengguna baru (termasuk password) dan "
-        "mengembalikan data pengguna TANPA password."
-    ),
+    tags=["Books"],
+    response_model=BukuOut,
+    summary="Tambah buku baru",
+    description="Menerima data buku baru dengan validasi Pydantic lalu menyimpannya ke dalam list.",
 )
-def tambah_pengguna(user: UserIn):
-    id_baru = max(u["id"] for u in users_db) + 1
-    pengguna_baru = {
+def tambah_buku(buku: BukuIn):
+    id_baru = max((b["id"] for b in books_db), default=0) + 1
+    buku_baru = {
         "id": id_baru,
-        **user.model_dump(),
+        **buku.model_dump(),
     }
-    users_db.append(pengguna_baru)
-    return pengguna_baru
+    books_db.append(buku_baru)
+    return buku_baru
+
+
+@app.put(
+    "/books/{book_id}",
+    tags=["Books"],
+    response_model=BukuOut,
+    summary="Update stok buku (Fitur Bonus)",
+    description="Memperbarui jumlah stok buku berdasarkan ID.",
+)
+def update_stok_buku(book_id: int, payload: StokUpdate):
+    for buku in books_db:
+        if buku["id"] == book_id:
+            buku["stok"] = payload.stok
+            return buku
+    raise HTTPException(status_code=404, detail="Buku tidak ditemukan")
+
+
+@app.delete(
+    "/books/{book_id}",
+    tags=["Books"],
+    summary="Hapus buku",
+    description="Menghapus satu data buku berdasarkan ID.",
+)
+def hapus_buku(book_id: int):
+    for index, buku in enumerate(books_db):
+        if buku["id"] == book_id:
+            buku_terhapus = books_db.pop(index)
+            return {
+                "pesan": "Buku berhasil dihapus",
+                "data": buku_terhapus,
+            }
+    raise HTTPException(status_code=404, detail="Buku tidak ditemukan")

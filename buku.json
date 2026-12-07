@@ -1,0 +1,22 @@
+[
+  { "id": 1, "judul": "Clean Code", "penulis": "Robert C. Martin", "kategori": "Pemrograman", "stok": 14 },
+  { "id": 2, "judul": "Atomic Habits", "penulis": "James Clear", "kategori": "Pengembangan Diri", "stok": 8 },
+  { "id": 3, "judul": "Filosofi Teras", "penulis": "Henry Manampiring", "kategori": "Filsafat", "stok": 0 },
+  { "id": 4, "judul": "Laskar Pelangi", "penulis": "Andrea Hirata", "kategori": "Fiksi", "stok": 11 },
+  { "id": 5, "judul": "Bumi Manusia", "penulis": "Pramoedya Ananta Toer", "kategori": "Sastra", "stok": 4 },
+  { "id": 6, "judul": "The Pragmatic Programmer", "penulis": "Andrew Hunt", "kategori": "Pemrograman", "stok": 6 },
+  { "id": 7, "judul": "Sapiens: Riwayat Singkat Umat Manusia", "penulis": "Yuval Noah Harari", "kategori": "Sejarah", "stok": 2 },
+  { "id": 8, "judul": "Laut Bercerita", "penulis": "Leila S. Chudori", "kategori": "Fiksi", "stok": 15 },
+  { "id": 9, "judul": "Designing Data-Intensive Applications", "penulis": "Martin Kleppmann", "kategori": "Teknologi", "stok": 3 },
+  { "id": 10, "judul": "Sebuah Seni untuk Bersikap Bodo Amat", "penulis": "Mark Manson", "kategori": "Pengembangan Diri", "stok": 9 },
+  { "id": 11, "judul": "Cantik Itu Luka", "penulis": "Eka Kurniawan", "kategori": "Sastra", "stok": 0 },
+  { "id": 12, "judul": "Algoritma dan Pemrograman", "penulis": "Rinaldi Munir", "kategori": "Pemrograman", "stok": 18 },
+  { "id": 13, "judul": "Negeri 5 Menara", "penulis": "Ahmad Fuadi", "kategori": "Fiksi", "stok": 7 },
+  { "id": 14, "judul": "Madilog", "penulis": "Tan Malaka", "kategori": "Filsafat", "stok": 1 },
+  { "id": 15, "judul": "Deep Work", "penulis": "Cal Newport", "kategori": "Pengembangan Diri", "stok": 10 },
+  { "id": 16, "judul": "Homo Deus", "penulis": "Yuval Noah Harari", "kategori": "Sejarah", "stok": 5 },
+  { "id": 17, "judul": "Pulang", "penulis": "Tere Liye", "kategori": "Fiksi", "stok": 20 },
+  { "id": 18, "judul": "Introduction to Algorithms", "penulis": "Thomas H. Cormen", "kategori": "Teknologi", "stok": 0 },
+  { "id": 19, "judul": "Gadis Kretek", "penulis": "Ratih Kumala", "kategori": "Sastra", "stok": 12 },
+  { "id": 20, "judul": "Python Crash Course", "penulis": "Eric Matthes", "kategori": "Pemrograman", "stok": 3 }
+]
